@@ -31,10 +31,10 @@ def test_info_rejects_empty_url():
 def test_info_returns_parsed_metadata():
     fake_info = {
         "id": "abc123",
-        "title": "Video Teste",
+        "title": "Test Video",
         "duration": 95,
         "thumbnail": "https://example.com/thumb.jpg",
-        "uploader": "Canal Teste",
+        "uploader": "Test Channel",
         "view_count": 1200,
         "formats": [
             {"height": 1080, "vcodec": "avc1", "acodec": "none", "fps": 60, "ext": "mp4", "filesize": 50_000_000, "format_id": "137"},
@@ -50,7 +50,7 @@ def test_info_returns_parsed_metadata():
     assert response.status_code == 200
     data = response.json()
     assert data["id"] == "abc123"
-    assert data["title"] == "Video Teste"
+    assert data["title"] == "Test Video"
     assert data["is_shorts"] is False
     assert data["has_audio_only"] is True
     assert [r["height"] for r in data["resolutions"]] == [1080, 720]

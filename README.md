@@ -5,104 +5,105 @@
 ![yt-dlp](https://img.shields.io/badge/yt--dlp-Powered-FF0000?style=flat-square&logo=youtube&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=flat-square)
 
-Aplicação web moderna e leve para baixar **vídeos do YouTube (16:9)** e **YouTube Shorts (9:16)** em todas as resoluções disponíveis ou extrair apenas o **áudio em MP3**, com acompanhamento de progresso em tempo real.
+A lightweight, modern web application to download **YouTube videos (16:9)** and **YouTube Shorts (9:16)** in all available resolutions or extract **MP3 audio**, with real-time progress tracking.
 
 ---
 
-## Sumário
+## Table of Contents
 
-- [Visão Geral](#-visão-geral)
-- [Funcionalidades](#-funcionalidades)
-- [Arquitetura e Fluxo](#-arquitetura-e-fluxo)
-- [Estrutura do Projeto](#-estrutura-do-projeto)
-- [Pré-requisitos](#-pré-requisitos)
-- [Instalação e Execução](#-instalação-e-execução)
-- [Como Usar](#-como-usar)
-- [Referência da API](#-referência-da-api)
-- [Testes](#-testes)
-- [Licença e Aviso Legal](#-licença-e-aviso-legal)
-
----
-
-## Visão Geral
-
-O **YT Downloader** combina um backend assíncrono em **FastAPI** com o motor de extração **`yt-dlp`** e pós-processamento via **FFmpeg**, servindo uma interface web **SPA (Single Page Application)** em dark mode sem necessidade de frameworks frontend externos ou etapas de build.
-
-Ao informar a URL de um vídeo ou Short, o sistema consulta todos os formatos de vídeo e áudio disponíveis, agrupa as resoluções (incluindo taxas de quadros acima de 30 FPS, como `1080p60`), inicia downloads em segundo plano por meio de *jobs* e disponibiliza o arquivo final diretamente para download no navegador.
+- [Overview](#overview)
+- [Features](#features)
+- [Architecture & Flow](#architecture--flow)
+- [Project Structure](#project-structure)
+- [Prerequisites](#prerequisites)
+- [Installation & Running](#installation--running)
+- [How to Use](#how-to-use)
+- [API Reference](#api-reference)
+- [Testing](#testing)
+- [License & Legal Notice](#license--legal-notice)
 
 ---
 
-## Funcionalidades
+## Overview
 
-- **Suporte completo a YouTube**: vídeos tradicionais (`16:9`), YouTube Shorts (`9:16`), lives e links curtos (`youtu.be`).
-- **Listagem de todas as resoluções**: exibe todas as qualidades disponíveis para o vídeo (de `144p` até `4K`/`8K`, incluindo `60fps`), com estimativa de tamanho.
-- **Melhor qualidade automática**: opção rápida para baixar e mesclar automaticamente o melhor stream de vídeo + melhor stream de áudio em `.mp4`.
-- **Extração de áudio (MP3)**: converte e exporta apenas o áudio em `MP3` a `192 kbps`.
-- **Progresso em tempo real**: acompanha percentual concluído, velocidade de download, tempo restante estimado (ETA) e bytes transferidos via polling.
-- **Múltiplos downloads simultâneos**: fila de *jobs* assíncrona em memória que permite iniciar vários downloads ao mesmo tempo.
-- **Interface Dark Mode responsiva**: visual inspirado no YouTube, com notificações toast, badges de formato (Shorts vs. 16:9) e gerenciamento de arquivos concluídos.
-- **Execução com 1 clique no Windows**: inclui script `iniciar.bat` que sobe o servidor e abre o navegador automaticamente.
+**YT Downloader** combines an asynchronous **FastAPI** backend with the **`yt-dlp`** extraction engine and **FFmpeg** post-processing, serving a clean **Single Page Application (SPA)** dark-mode web UI with zero external frontend frameworks or build steps.
+
+When you paste a YouTube video or Shorts URL, the application fetches all available video and audio streams, groups resolutions (including high-frame-rate formats such as `1080p60`), runs downloads asynchronously via background jobs, and lets you save or remove the final file straight from your browser.
 
 ---
 
-## Arquitetura e Fluxo
+## Features
+
+- **Full YouTube support**: standard landscape videos (`16:9`), YouTube Shorts (`9:16`), live streams, and short links (`youtu.be`).
+- **All available resolutions**: lists every quality available for a video (from `144p` up to `4K`/`8K`, including `60fps`), with estimated file sizes.
+- **Automatic best quality**: one-click option to fetch and merge the best video and audio streams into `.mp4`.
+- **MP3 audio extraction**: extracts and converts audio-only streams to `MP3` at `192 kbps`.
+- **Real-time progress tracking**: displays completion percentage, download speed, ETA, and transferred bytes via polling.
+- **Concurrent downloads**: in-memory async job queue supporting multiple simultaneous downloads.
+- **Responsive dark-mode UI**: YouTube-inspired dark interface with toast notifications, format badges (Shorts vs. 16:9), and completed file management.
+- **One-click Windows launcher**: includes `iniciar.bat` to start the server and automatically open the web UI in your browser.
+
+---
+
+## Architecture & Flow
 
 ```mermaid
 flowchart LR
-    User["Navegador (SPA HTML/JS)"] -->|"POST /api/info"| API["FastAPI (app/api.py)"]
+    User["Browser (HTML/JS SPA)"] -->|"POST /api/info"| API["FastAPI (app/api.py)"]
     API -->|"Thread Pool"| YDL["yt-dlp (app/downloader.py)"]
     User -->|"POST /api/download"| API
-    API -->|"asyncio.create_task"| Job["Job em Memória (_jobs)"]
+    API -->|"asyncio.create_task"| Job["In-Memory Job (_jobs)"]
     Job -->|"Download + Progress Hook"| YDL
-    YDL -->|"Mescla vídeo/áudio ou extrai MP3"| FFmpeg["FFmpeg"]
-    FFmpeg -->|"Salva arquivo final"| Disk[("downloads/")]
+    YDL -->|"Merge video/audio or extract MP3"| FFmpeg["FFmpeg"]
+    FFmpeg -->|"Write output file"| Disk[("downloads/")]
     User -->|"Polling GET /api/jobs/{id}"| API
     User -->|"GET /api/file/{id}"| API
     API -->|"FileResponse"| Disk
 ```
 
-### Como os módulos se dividem
+### Module Breakdown
 
-| Camada | Arquivo | Responsabilidade |
+| Layer | File | Responsibility |
 | :--- | :--- | :--- |
-| **Entrada** | [`main.py`](main.py) | Inicializa o servidor `uvicorn` na porta `8765`. |
-| **API HTTP** | [`app/api.py`](app/api.py) | Expõe as rotas REST, serve o frontend estático e entrega/remove arquivos concluídos. |
-| **Serviço de Download** | [`app/downloader.py`](app/downloader.py) | Integra com `yt_dlp`, descobre o FFmpeg, gerencia `_jobs` e atualiza o progresso via hooks. |
-| **Frontend** | [`app/static/index.html`](app/static/index.html) | Interface SPA completa (HTML + CSS + JavaScript puro) com controle de estado e polling. |
+| **Entry Point** | [`main.py`](main.py) | Starts the `uvicorn` server on port `8765`. |
+| **HTTP API** | [`app/api.py`](app/api.py) | Exposes REST endpoints, serves the static SPA, and streams/deletes downloaded files. |
+| **Download Service** | [`app/downloader.py`](app/downloader.py) | Wraps `yt_dlp`, locates FFmpeg, manages `_jobs`, and updates progress hooks. |
+| **Frontend** | [`app/static/index.html`](app/static/index.html) | Self-contained SPA (HTML + CSS + Vanilla JS) with state management and job polling. |
 
 ---
 
-## Estrutura do Projeto
+## Project Structure
 
 ```text
 yt-downloader/
 ├── app/
-│   ├── __init__.py          # Inicialização do pacote
-│   ├── api.py               # Rotas FastAPI e entrega de arquivos
-│   ├── downloader.py        # Lógica yt-dlp, detecção do FFmpeg e jobs
+│   ├── __init__.py          # Package initialization
+│   ├── api.py               # FastAPI routes and file serving
+│   ├── downloader.py        # yt-dlp integration, FFmpeg lookup, and job queue
 │   └── static/
-│       └── index.html       # Frontend SPA (Dark Mode)
+│       └── index.html       # Dark-mode SPA frontend
 ├── downloads/
-│   └── .gitkeep             # Diretório de saída dos vídeos/áudios baixados
+│   └── .gitkeep             # Output directory for downloaded video/audio files
 ├── tests/
-│   └── test_app.py          # Testes automatizados da API e helpers
-├── .env.example             # Modelo de configuração (FFMPEG_LOCATION)
-├── .gitignore               # Ignora mídia baixada, cache Python e .env
-├── iniciar.bat              # Atalho Windows para iniciar servidor e navegador
-├── LICENSE                  # Licença MIT
-├── main.py                  # Ponto de entrada do servidor (porta 8765)
-├── README.md                # Documentação do projeto
-└── requirements.txt         # Dependências Python
+│   └── test_app.py          # Automated tests for API routes and helpers
+├── .env.example             # Sample environment configuration (FFMPEG_LOCATION)
+├── .gitignore               # Ignores downloaded media, Python cache, and .env
+├── iniciar.bat              # Windows launcher script (starts server + opens browser)
+├── LICENSE                  # MIT License
+├── main.py                  # Server entry point (port 8765)
+├── pyproject.toml           # Pytest configuration
+├── README.md                # Project documentation
+└── requirements.txt         # Python dependencies
 ```
 
 ---
 
-## Pré-requisitos
+## Prerequisites
 
-1. **Python 3.10 ou superior**
-2. **FFmpeg** (necessário para mesclar vídeo + áudio em resoluções acima de 720p e para converter áudio para MP3)
+1. **Python 3.10 or higher**
+2. **FFmpeg** (required to merge separate video + audio streams above 720p and to convert audio to MP3)
 
-### Instalando o FFmpeg
+### Installing FFmpeg
 
 - **Windows (winget)**:
   ```powershell
@@ -121,22 +122,22 @@ yt-downloader/
   brew install ffmpeg
   ```
 
-> **Dica:** Se o `ffmpeg` não estiver no `PATH` do sistema, copie `.env.example` para `.env` e defina o caminho na variável `FFMPEG_LOCATION`:
+> **Tip:** If `ffmpeg` is not on your system `PATH`, copy `.env.example` to `.env` and set `FFMPEG_LOCATION`:
 > ```env
-> FFMPEG_LOCATION=C:\caminho\para\ffmpeg\bin
+> FFMPEG_LOCATION=C:\path\to\ffmpeg\bin
 > ```
 
 ---
 
-## Instalação e Execução
+## Installation & Running
 
-1. **Clone o repositório:**
+1. **Clone the repository:**
    ```bash
    git clone https://github.com/Reymiguelez/yt-downloader.git
    cd yt-downloader
    ```
 
-2. **Crie e ative um ambiente virtual (recomendado):**
+2. **Create and activate a virtual environment (recommended):**
    ```bash
    python -m venv .venv
    # Windows (PowerShell)
@@ -145,50 +146,50 @@ yt-downloader/
    source .venv/bin/activate
    ```
 
-3. **Instale as dependências:**
+3. **Install dependencies:**
    ```bash
    pip install -r requirements.txt
    ```
 
-4. **Inicie a aplicação:**
+4. **Start the server:**
    ```bash
    python main.py
    ```
-   *(No Windows, você também pode dar duplo clique em `iniciar.bat` para subir o servidor e abrir o navegador automaticamente.)*
+   *(On Windows, you can also double-click `iniciar.bat` to start the server and open your browser automatically.)*
 
-5. **Acesse no navegador:**
+5. **Open in your browser:**
    ```text
    http://localhost:8765
    ```
 
 ---
 
-## Como Usar
+## How to Use
 
-1. Cole o link do YouTube (vídeo normal, Short ou `youtu.be`) no campo de busca e clique em **Buscar**.
-2. Confira os metadados carregados (miniatura, título, canal, duração, visualizações e tag **Shorts** / **Vídeo 16:9**).
-3. Escolha a resolução desejada (`Melhor Qualidade`, `1080p60`, `720p`, ..., ou **Só Áudio MP3**).
-4. Clique em **Baixar vídeo** e acompanhe o progresso em tempo real na seção **Downloads**.
-5. Quando o status mudar para **Concluído**, clique em **Salvar arquivo** para baixar para a sua pasta padrão ou **Remover** para limpar do servidor.
+1. Paste a YouTube link (standard video, Short, or `youtu.be`) into the search bar and click **Search**.
+2. Review the fetched metadata (thumbnail, title, channel, duration, view count, and **Shorts** / **16:9 Video** badge).
+3. Pick a resolution (`Best Quality`, `1080p60`, `720p`, ..., or **Audio Only MP3**).
+4. Click **Download video** and watch real-time progress in the **Downloads** card.
+5. Once status reaches **Completed**, click **Save file** to download it or **Remove** to delete it from the server.
 
 ---
 
-## Referência da API
+## API Reference
 
-O backend também pode ser consumido diretamente via HTTP (documentação interativa disponível em `http://localhost:8765/docs`):
+The backend can also be used directly via HTTP (interactive OpenAPI docs are available at `http://localhost:8765/docs`):
 
-| Método | Rota | Descrição |
+| Method | Endpoint | Description |
 | :--- | :--- | :--- |
-| `GET` | `/` | Retorna a interface web (`index.html`). |
-| `GET` | `/api/health` | Verifica se o servidor está ativo (`{"status": "ok"}`). |
-| `POST` | `/api/info` | Recebe `{"url": "..."}` e retorna metadados e resoluções disponíveis. |
-| `POST` | `/api/download` | Inicia um *job* de download assíncrono e retorna `{"job_id": "..."}`. |
-| `GET` | `/api/jobs` | Lista todos os *jobs* registrados na sessão atual. |
-| `GET` | `/api/jobs/{job_id}` | Retorna status, progresso (`%`), velocidade, ETA e erros de um *job*. |
-| `GET` | `/api/file/{job_id}` | Faz o download do arquivo final quando o *job* está com status `done`. |
-| `DELETE` | `/api/file/{job_id}` | Remove o arquivo baixado do disco e marca o *job* como `deleted`. |
+| `GET` | `/` | Serves the web UI (`index.html`). |
+| `GET` | `/api/health` | Health check (`{"status": "ok"}`). |
+| `POST` | `/api/info` | Accepts `{"url": "..."}` and returns video metadata and available resolutions. |
+| `POST` | `/api/download` | Starts an async download job and returns `{"job_id": "..."}`. |
+| `GET` | `/api/jobs` | Lists all jobs in the current session. |
+| `GET` | `/api/jobs/{job_id}` | Returns status, progress (`%`), speed, ETA, and error details for a job. |
+| `GET` | `/api/file/{job_id}` | Streams the downloaded file once the job status is `done`. |
+| `DELETE` | `/api/file/{job_id}` | Deletes the downloaded file from disk and marks the job as `deleted`. |
 
-### Exemplo: consultar metadados
+### Example: Fetch video metadata
 
 ```bash
 curl -X POST http://localhost:8765/api/info \
@@ -196,7 +197,7 @@ curl -X POST http://localhost:8765/api/info \
   -d '{"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}'
 ```
 
-### Exemplo: iniciar download em 1080p
+### Example: Start a 1080p download
 
 ```bash
 curl -X POST http://localhost:8765/api/download \
@@ -206,9 +207,9 @@ curl -X POST http://localhost:8765/api/download \
 
 ---
 
-## Testes
+## Testing
 
-Para executar a suíte de testes unitários (com `yt-dlp` mockado, sem depender de conexão externa):
+To run the unit test suite (uses a mocked `yt-dlp` client, no network required):
 
 ```bash
 pip install pytest httpx
@@ -217,8 +218,8 @@ pytest -v
 
 ---
 
-## Licença e Aviso Legal
+## License & Legal Notice
 
-Este projeto está licenciado sob a licença **MIT** — veja o arquivo [LICENSE](LICENSE) para mais detalhes.
+This project is licensed under the **MIT License** — see [LICENSE](LICENSE) for details.
 
-> **Aviso:** Utilize esta ferramenta apenas para baixar conteúdos aos quais você possui direitos, permissão ou que estejam sob licenças que permitam o download, respeitando os Termos de Serviço da plataforma.
+> **Disclaimer:** Use this tool only to download content you own, have permission to download, or that is licensed for downloading, in accordance with the platform's Terms of Service.

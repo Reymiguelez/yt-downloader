@@ -50,11 +50,11 @@ async def index():
 async def get_info(req: InfoRequest):
     url = req.url.strip()
     if not url:
-        raise HTTPException(400, "URL não informada.")
+        raise HTTPException(400, "URL is required.")
     try:
         info = await _run_in_thread(downloader.get_video_info, url)
     except Exception as exc:
-        raise HTTPException(422, f"Não foi possível obter informações: {exc}") from exc
+        raise HTTPException(422, f"Unable to fetch video info: {exc}") from exc
     return info
 
 
@@ -62,7 +62,7 @@ async def get_info(req: InfoRequest):
 async def start_download(req: DownloadRequest):
     url = req.url.strip()
     if not url:
-        raise HTTPException(400, "URL não informada.")
+        raise HTTPException(400, "URL is required.")
     job_id = await downloader.start_download(url, req.height, req.audio_only)
     return {"job_id": job_id}
 
@@ -71,7 +71,7 @@ async def start_download(req: DownloadRequest):
 def get_job(job_id: str):
     job = downloader.get_job(job_id)
     if job is None:
-        raise HTTPException(404, "Job não encontrado.")
+        raise HTTPException(404, "Job not found.")
     return job
 
 
@@ -84,12 +84,12 @@ def list_jobs():
 def download_file(job_id: str):
     job = downloader.get_job(job_id)
     if job is None:
-        raise HTTPException(404, "Job não encontrado.")
+        raise HTTPException(404, "Job not found.")
     if job["status"] != "done":
-        raise HTTPException(409, "Download ainda não concluído.")
+        raise HTTPException(409, "Download is not complete yet.")
     filepath = job.get("filepath")
     if not filepath or not Path(filepath).exists():
-        raise HTTPException(404, "Arquivo não encontrado no servidor.")
+        raise HTTPException(404, "File not found on server.")
     return FileResponse(
         path=filepath,
         filename=job["filename"],

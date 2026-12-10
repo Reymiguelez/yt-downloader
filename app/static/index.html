@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -254,7 +254,7 @@
   <div class="logo">▶</div>
   <div>
     <h1>YT Downloader</h1>
-    <p>YouTube Shorts &amp; Vídeos 16:9 — todas as resoluções</p>
+    <p>YouTube Shorts &amp; 16:9 Videos — all resolutions</p>
   </div>
 </header>
 
@@ -264,10 +264,10 @@
   <div class="card">
     <div class="url-row">
       <input id="url-input" type="url"
-        placeholder="Cole o link do YouTube (Shorts ou vídeo normal)…"
+        placeholder="Paste a YouTube link (Shorts or standard video)…"
         autocomplete="off" spellcheck="false" />
       <button class="btn-primary" id="fetch-btn" onclick="fetchInfo()">
-        Buscar
+        Search
       </button>
     </div>
     <div id="search-status" style="margin-top: 14px; font-size: 0.9rem; display: none;"></div>
@@ -286,15 +286,15 @@
       </div>
     </div>
 
-    <div class="section-title">Escolha a resolução</div>
+    <div class="section-title">Choose resolution</div>
     <div class="res-grid" id="res-grid"></div>
 
     <div class="download-row">
       <button class="btn-success" id="dl-btn" onclick="startDownload()" disabled>
-        ⬇ Baixar vídeo
+        ⬇ Download video
       </button>
       <span id="dl-hint" style="color:var(--muted);font-size:.85rem;">
-        Selecione uma resolução acima
+        Select a resolution above
       </span>
     </div>
   </div>
@@ -304,7 +304,7 @@
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
       <div class="section-title" style="margin-bottom:0">Downloads</div>
       <button class="btn-secondary" style="padding:7px 14px;font-size:.8rem" onclick="clearDone()">
-        Limpar concluídos
+        Clear completed
       </button>
     </div>
     <div id="jobs-list"></div>
@@ -356,10 +356,10 @@ function fmt_duration(s) {
 }
 function fmt_views(n) {
   if (!n) return '';
-  if (n > 1e9) return (n/1e9).toFixed(1) + 'B visualizações';
-  if (n > 1e6) return (n/1e6).toFixed(1) + 'M visualizações';
-  if (n > 1e3) return (n/1e3).toFixed(0) + 'K visualizações';
-  return n + ' visualizações';
+  if (n > 1e9) return (n/1e9).toFixed(1) + 'B views';
+  if (n > 1e6) return (n/1e6).toFixed(1) + 'M views';
+  if (n > 1e3) return (n/1e3).toFixed(0) + 'K views';
+  return n + ' views';
 }
 
 // ═══════════════════════════════════════════════════════
@@ -367,16 +367,16 @@ function fmt_views(n) {
 // ═══════════════════════════════════════════════════════
 async function fetchInfo() {
   const url = document.getElementById('url-input').value.trim();
-  if (!url) { toast('Cole uma URL do YouTube primeiro.', 'error'); return; }
+  if (!url) { toast('Paste a YouTube URL first.', 'error'); return; }
 
   const btn = document.getElementById('fetch-btn');
   btn.disabled = true;
-  btn.innerHTML = '<span class="spinner"></span> Analisando vídeo...';
+  btn.innerHTML = '<span class="spinner"></span> Analyzing video...';
 
   const statusEl = document.getElementById('search-status');
   statusEl.style.display = 'block';
   statusEl.style.color = '#3498db';
-  statusEl.innerHTML = '<span class="spinner"></span> Consultando dados e resoluções no YouTube... aguarde alguns segundos.';
+  statusEl.innerHTML = '<span class="spinner"></span> Fetching metadata and available resolutions from YouTube... please wait a few seconds.';
 
   const infoSec = document.getElementById('info-section');
   infoSec.classList.add('hidden');
@@ -390,19 +390,19 @@ async function fetchInfo() {
       body: JSON.stringify({ url })
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || 'Não foi possível obter dados deste vídeo.');
+    if (!res.ok) throw new Error(data.detail || 'Could not fetch video metadata.');
     currentInfo = data;
     statusEl.style.display = 'none';
     renderInfo(data);
-    toast('✅ Vídeo encontrado com sucesso!', 'success');
+    toast('✅ Video found!', 'success');
   } catch(e) {
     statusEl.style.display = 'block';
     statusEl.style.color = 'var(--error)';
-    statusEl.innerHTML = '❌ ' + (e.message || 'Erro ao consultar o vídeo. Verifique se o link está correto.');
+    statusEl.innerHTML = '❌ ' + (e.message || 'Failed to fetch video info. Check that the link is valid.');
     toast('❌ ' + e.message, 'error');
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Buscar';
+    btn.textContent = 'Search';
   }
 }
 
@@ -414,7 +414,7 @@ function renderInfo(info) {
   const badges = document.getElementById('badges');
   badges.innerHTML = info.is_shorts
     ? '<span class="badge badge-shorts">▶ Shorts (Vertical 9:16)</span>'
-    : '<span class="badge badge-16-9">⬛ Vídeo 16:9</span>';
+    : '<span class="badge badge-16-9">⬛ 16:9 Video</span>';
 
   document.getElementById('video-title').textContent = info.title || '—';
   document.getElementById('video-uploader').textContent = '👤 ' + (info.uploader || '');
@@ -428,8 +428,8 @@ function renderInfo(info) {
   // Best quality shortcut (always first)
   const bestBtn = document.createElement('button');
   bestBtn.className = 'res-btn';
-  bestBtn.innerHTML = '<span>🏆 Melhor Qualidade</span><span class="res-size">Automático (Máxima)</span>';
-  bestBtn.addEventListener('click', () => selectRes({ height: null, audio_only: false, label: 'Melhor qualidade' }));
+  bestBtn.innerHTML = '<span>🏆 Best Quality</span><span class="res-size">Auto (Maximum)</span>';
+  bestBtn.addEventListener('click', () => selectRes({ height: null, audio_only: false, label: 'Best quality' }));
   bestBtn.dataset.key = 'best';
   grid.appendChild(bestBtn);
 
@@ -449,8 +449,8 @@ function renderInfo(info) {
   if (info.has_audio_only) {
     const audBtn = document.createElement('button');
     audBtn.className = 'res-btn audio-btn';
-    audBtn.innerHTML = '<span>🎵 Só Áudio</span><span class="res-size">MP3 192kbps</span>';
-    audBtn.addEventListener('click', () => selectRes({ height: null, audio_only: true, label: 'Áudio MP3' }));
+    audBtn.innerHTML = '<span>🎵 Audio Only</span><span class="res-size">MP3 192kbps</span>';
+    audBtn.addEventListener('click', () => selectRes({ height: null, audio_only: true, label: 'MP3 Audio' }));
     audBtn.dataset.key = 'audio';
     grid.appendChild(audBtn);
   }
@@ -459,8 +459,8 @@ function renderInfo(info) {
   infoSec.classList.remove('hidden');
   infoSec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
-  // Seleciona melhor qualidade por padrão para já deixar pronto para baixar
-  selectRes({ height: null, audio_only: false, label: 'Melhor qualidade' });
+  // Preselect best quality by default so it is ready to download immediately
+  selectRes({ height: null, audio_only: false, label: 'Best quality' });
 }
 
 function selectRes(res) {
@@ -472,7 +472,7 @@ function selectRes(res) {
   if (target) target.classList.add('selected');
 
   document.getElementById('dl-btn').disabled = false;
-  document.getElementById('dl-hint').textContent = `Selecionado: ${res.label}`;
+  document.getElementById('dl-hint').textContent = `Selected: ${res.label}`;
 }
 
 // ═══════════════════════════════════════════════════════
@@ -494,14 +494,14 @@ async function startDownload() {
       })
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || 'Erro ao iniciar download.');
+    if (!res.ok) throw new Error(data.detail || 'Failed to start download.');
 
     jobs[data.job_id] = { id: data.job_id, status: 'pending', progress: 0,
       _label: `${currentInfo.title} — ${selectedRes.label}` };
     showJobs();
     renderJobs();
     startPolling();
-    toast('⬇ Download iniciado!', 'success');
+    toast('⬇ Download started!', 'success');
   } catch(e) {
     toast('❌ ' + e.message, 'error');
   } finally {
@@ -534,7 +534,7 @@ async function pollJobs() {
       const prev = jobs[id];
       jobs[id] = { ...data, _label: prev?._label || data.filename || data.id };
       if (data.status === 'done' && prev?.status !== 'done') {
-        toast(`✅ Pronto: ${jobs[id]._label}`, 'success');
+        toast(`✅ Ready: ${jobs[id]._label}`, 'success');
       }
     } catch {}
   }
@@ -551,13 +551,13 @@ function showJobs() {
 }
 
 const STATUS_LABEL = {
-  pending: 'Aguardando',
-  starting: 'Iniciando',
-  downloading: 'Baixando',
-  processing: 'Processando',
-  done: 'Concluído',
-  error: 'Erro',
-  deleted: 'Removido',
+  pending: 'Pending',
+  starting: 'Starting',
+  downloading: 'Downloading',
+  processing: 'Processing',
+  done: 'Completed',
+  error: 'Error',
+  deleted: 'Removed',
 };
 
 function renderJobs() {
@@ -575,8 +575,8 @@ function renderJobs() {
 
     const actions = [];
     if (j.status === 'done') {
-      actions.push(`<button class="btn-success" onclick="downloadFile('${j.id}')">⬇ Salvar arquivo</button>`);
-      actions.push(`<button class="btn-secondary" onclick="deleteFile('${j.id}')">🗑 Remover</button>`);
+      actions.push(`<button class="btn-success" onclick="downloadFile('${j.id}')">⬇ Save file</button>`);
+      actions.push(`<button class="btn-secondary" onclick="deleteFile('${j.id}')">🗑 Remove</button>`);
     }
 
     return `
