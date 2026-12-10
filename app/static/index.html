@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>YT Downloader — Shorts & 16:9</title>
+<style>
+  :root {
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --surface2: #242424;
+    --border: #333;
+    --accent: #ff0000;
+    --accent2: #ff4444;
+    --text: #f1f1f1;
+    --muted: #aaa;
+    --radius: 12px;
+    --success: #2ecc71;
+    --warn: #f39c12;
+    --error: #e74c3c;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* ── HEADER ── */
+  header {
+    width: 100%;
+    padding: 24px 32px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: linear-gradient(135deg, #1a0000 0%, #0f0f0f 60%);
+    border-bottom: 1px solid var(--border);
+  }
+  header .logo {
+    width: 42px; height: 42px;
+    background: var(--accent);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+  }
+  header h1 { font-size: 1.4rem; font-weight: 700; }
+  header p { font-size: 0.8rem; color: var(--muted); }
+
+  /* ── MAIN CONTENT ── */
+  main {
+    width: 100%; max-width: 860px;
+    padding: 40px 24px;
+    display: flex; flex-direction: column; gap: 28px;
+  }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 28px;
+  }
+
+  /* ── URL INPUT ── */
+  .url-row {
+    display: flex; gap: 10px;
+  }
+  .url-row input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 18px;
+    color: var(--text);
+    font-size: 1rem;
+    outline: none;
+    transition: border-color .2s;
+  }
+  .url-row input:focus { border-color: var(--accent); }
+  .url-row input::placeholder { color: var(--muted); }
+
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 600;
+    padding: 14px 24px;
+    transition: opacity .15s, transform .1s;
+  }
+  button:active { transform: scale(.97); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover:not(:disabled) { background: var(--accent2); }
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover:not(:disabled) { border-color: #555; }
+  .btn-success { background: var(--success); color: #fff; }
+  .btn-success:hover:not(:disabled) { opacity: .85; }
+
+  .hidden { display: none !important; }
+
+  /* ── VIDEO INFO ── */
+  .video-meta {
+    display: flex; gap: 20px; align-items: flex-start;
+    margin-bottom: 24px;
+  }
+  .video-meta img {
+    width: 160px; min-width: 160px;
+    border-radius: 8px; object-fit: cover;
+  }
+  .video-meta .details { flex: 1; }
+  .video-meta .details h2 {
+    font-size: 1.1rem; font-weight: 700;
+    line-height: 1.4; margin-bottom: 8px;
+  }
+  .video-meta .details p { color: var(--muted); font-size: 0.85rem; margin-bottom: 4px; }
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    margin-right: 6px;
+    margin-bottom: 8px;
+  }
+  .badge-shorts { background: #ff0050; color: #fff; }
+  .badge-16-9  { background: #065fd4; color: #fff; }
+
+  /* ── RESOLUTION GRID ── */
+  .section-title {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    margin-bottom: 12px;
+  }
+
+  .res-grid {
+    display: flex; flex-wrap: wrap; gap: 10px;
+    margin-bottom: 20px;
+  }
+  .res-btn {
+    background: var(--surface2);
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 18px;
+    color: var(--text);
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 600;
+    transition: border-color .15s, background .15s;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+  .res-btn:hover { border-color: #555; }
+  .res-btn.selected { border-color: var(--accent); background: rgba(255,0,0,.12); }
+  .res-btn .res-size { font-size: 0.7rem; color: var(--muted); font-weight: 400; }
+  .res-btn.audio-btn { border-color: #9b59b6; }
+  .res-btn.audio-btn.selected { background: rgba(155,89,182,.15); }
+
+  .download-row {
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  }
+
+  /* ── JOBS LIST ── */
+  #jobs-list { display: flex; flex-direction: column; gap: 12px; }
+
+  .job-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 20px;
+  }
+  .job-header {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin-bottom: 8px;
+  }
+  .job-title {
+    font-size: 0.88rem;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    flex: 1;
+  }
+  .job-status {
+    font-size: 0.75rem; font-weight: 700;
+    padding: 3px 10px; border-radius: 20px;
+    white-space: nowrap;
+  }
+  .status-pending, .status-starting { background: #2c2c2c; color: var(--muted); }
+  .status-downloading { background: rgba(52,152,219,.2); color: #3498db; }
+  .status-processing  { background: rgba(241,196,15,.2); color: var(--warn); }
+  .status-done        { background: rgba(46,204,113,.2); color: var(--success); }
+  .status-error       { background: rgba(231,76,60,.2); color: var(--error); }
+
+  .progress-bar {
+    height: 5px; border-radius: 3px;
+    background: var(--border); overflow: hidden;
+    margin-bottom: 8px;
+  }
+  .progress-fill {
+    height: 100%; border-radius: 3px;
+    background: linear-gradient(90deg, var(--accent), #ff6600);
+    transition: width .3s;
+  }
+  .job-meta { font-size: 0.75rem; color: var(--muted); display: flex; gap: 16px; flex-wrap: wrap; }
+  .job-actions { display: flex; gap: 8px; margin-top: 10px; }
+  .job-actions button { padding: 7px 14px; font-size: 0.8rem; border-radius: 6px; }
+
+  /* ── TOAST ── */
+  #toast {
+    position: fixed; bottom: 28px; right: 28px;
+    background: #1e1e1e; border: 1px solid #444;
+    padding: 14px 20px; border-radius: 10px;
+    font-size: 0.9rem; max-width: 340px;
+    transform: translateY(80px); opacity: 0;
+    transition: transform .3s, opacity .3s;
+    z-index: 1000;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+  #toast.error { border-color: var(--error); color: var(--error); }
+  #toast.success { border-color: var(--success); color: var(--success); }
+
+  /* ── SPINNER ── */
+  .spinner {
+    width: 20px; height: 20px;
+    border: 3px solid #333;
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 600px) {
+    .video-meta { flex-direction: column; }
+    .video-meta img { width: 100%; min-width: unset; }
+    .url-row { flex-direction: column; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">▶</div>
+  <div>
+    <h1>YT Downloader</h1>
+    <p>YouTube Shorts &amp; Vídeos 16:9 — todas as resoluções</p>
+  </div>
+</header>
+
+<main>
+
+  <!-- ── URL INPUT ── -->
+  <div class="card">
+    <div class="url-row">
+      <input id="url-input" type="url"
+        placeholder="Cole o link do YouTube (Shorts ou vídeo normal)…"
+        autocomplete="off" spellcheck="false" />
+      <button class="btn-primary" id="fetch-btn" onclick="fetchInfo()">
+        Buscar
+      </button>
+    </div>
+    <div id="search-status" style="margin-top: 14px; font-size: 0.9rem; display: none;"></div>
+  </div>
+
+  <!-- ── VIDEO INFO + DOWNLOAD ── -->
+  <div class="card hidden" id="info-section">
+    <div class="video-meta" id="video-meta">
+      <img id="thumb" src="" alt="Thumbnail" />
+      <div class="details">
+        <div id="badges"></div>
+        <h2 id="video-title"></h2>
+        <p id="video-uploader"></p>
+        <p id="video-duration"></p>
+        <p id="video-views"></p>
+      </div>
+    </div>
+
+    <div class="section-title">Escolha a resolução</div>
+    <div class="res-grid" id="res-grid"></div>
+
+    <div class="download-row">
+      <button class="btn-success" id="dl-btn" onclick="startDownload()" disabled>
+        ⬇ Baixar vídeo
+      </button>
+      <span id="dl-hint" style="color:var(--muted);font-size:.85rem;">
+        Selecione uma resolução acima
+      </span>
+    </div>
+  </div>
+
+  <!-- ── JOBS ── -->
+  <div class="card hidden" id="jobs-section">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+      <div class="section-title" style="margin-bottom:0">Downloads</div>
+      <button class="btn-secondary" style="padding:7px 14px;font-size:.8rem" onclick="clearDone()">
+        Limpar concluídos
+      </button>
+    </div>
+    <div id="jobs-list"></div>
+  </div>
+
+</main>
+
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+//  State
+// ═══════════════════════════════════════════════════════
+let currentInfo = null;
+let selectedRes  = null;   // { height, audio_only, label }
+let jobs = {};             // id → job object
+let pollTimer = null;
+
+// ═══════════════════════════════════════════════════════
+//  Utility
+// ═══════════════════════════════════════════════════════
+function toast(msg, type = 'info') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `show ${type}`;
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+function fmt_bytes(b) {
+  if (!b) return '';
+  if (b > 1e9) return (b/1e9).toFixed(1) + ' GB';
+  if (b > 1e6) return (b/1e6).toFixed(1) + ' MB';
+  return (b/1e3).toFixed(0) + ' KB';
+}
+function fmt_speed(bps) {
+  if (!bps) return '';
+  return fmt_bytes(bps) + '/s';
+}
+function fmt_eta(s) {
+  if (!s) return '';
+  if (s < 60) return `${s}s`;
+  return `${Math.floor(s/60)}m ${s%60}s`;
+}
+function fmt_duration(s) {
+  if (!s) return '';
+  const m = Math.floor(s/60), sec = s % 60;
+  return `${m}:${String(sec).padStart(2,'0')}`;
+}
+function fmt_views(n) {
+  if (!n) return '';
+  if (n > 1e9) return (n/1e9).toFixed(1) + 'B visualizações';
+  if (n > 1e6) return (n/1e6).toFixed(1) + 'M visualizações';
+  if (n > 1e3) return (n/1e3).toFixed(0) + 'K visualizações';
+  return n + ' visualizações';
+}
+
+// ═══════════════════════════════════════════════════════
+//  Fetch video info
+// ═══════════════════════════════════════════════════════
+async function fetchInfo() {
+  const url = document.getElementById('url-input').value.trim();
+  if (!url) { toast('Cole uma URL do YouTube primeiro.', 'error'); return; }
+
+  const btn = document.getElementById('fetch-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Analisando vídeo...';
+
+  const statusEl = document.getElementById('search-status');
+  statusEl.style.display = 'block';
+  statusEl.style.color = '#3498db';
+  statusEl.innerHTML = '<span class="spinner"></span> Consultando dados e resoluções no YouTube... aguarde alguns segundos.';
+
+  const infoSec = document.getElementById('info-section');
+  infoSec.classList.add('hidden');
+  currentInfo = null;
+  selectedRes = null;
+
+  try {
+    const res = await fetch('/api/info', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Não foi possível obter dados deste vídeo.');
+    currentInfo = data;
+    statusEl.style.display = 'none';
+    renderInfo(data);
+    toast('✅ Vídeo encontrado com sucesso!', 'success');
+  } catch(e) {
+    statusEl.style.display = 'block';
+    statusEl.style.color = 'var(--error)';
+    statusEl.innerHTML = '❌ ' + (e.message || 'Erro ao consultar o vídeo. Verifique se o link está correto.');
+    toast('❌ ' + e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Buscar';
+  }
+}
+
+function renderInfo(info) {
+  // Thumbnail
+  document.getElementById('thumb').src = info.thumbnail || '';
+
+  // Badges
+  const badges = document.getElementById('badges');
+  badges.innerHTML = info.is_shorts
+    ? '<span class="badge badge-shorts">▶ Shorts (Vertical 9:16)</span>'
+    : '<span class="badge badge-16-9">⬛ Vídeo 16:9</span>';
+
+  document.getElementById('video-title').textContent = info.title || '—';
+  document.getElementById('video-uploader').textContent = '👤 ' + (info.uploader || '');
+  document.getElementById('video-duration').textContent = info.duration ? '⏱ ' + fmt_duration(info.duration) : '';
+  document.getElementById('video-views').textContent = fmt_views(info.view_count);
+
+  // Resolution grid
+  const grid = document.getElementById('res-grid');
+  grid.innerHTML = '';
+
+  // Best quality shortcut (always first)
+  const bestBtn = document.createElement('button');
+  bestBtn.className = 'res-btn';
+  bestBtn.innerHTML = '<span>🏆 Melhor Qualidade</span><span class="res-size">Automático (Máxima)</span>';
+  bestBtn.addEventListener('click', () => selectRes({ height: null, audio_only: false, label: 'Melhor qualidade' }));
+  bestBtn.dataset.key = 'best';
+  grid.appendChild(bestBtn);
+
+  info.resolutions.forEach(r => {
+    const btn = document.createElement('button');
+    btn.className = 'res-btn';
+    btn.innerHTML = `
+      <span>${r.label}</span>
+      ${r.filesize ? `<span class="res-size">≈${fmt_bytes(r.filesize)}</span>` : '<span class="res-size">MP4</span>'}
+    `;
+    btn.addEventListener('click', () => selectRes({ height: r.height, audio_only: false, label: r.label }));
+    btn.dataset.key = r.label;
+    grid.appendChild(btn);
+  });
+
+  // Audio-only
+  if (info.has_audio_only) {
+    const audBtn = document.createElement('button');
+    audBtn.className = 'res-btn audio-btn';
+    audBtn.innerHTML = '<span>🎵 Só Áudio</span><span class="res-size">MP3 192kbps</span>';
+    audBtn.addEventListener('click', () => selectRes({ height: null, audio_only: true, label: 'Áudio MP3' }));
+    audBtn.dataset.key = 'audio';
+    grid.appendChild(audBtn);
+  }
+
+  const infoSec = document.getElementById('info-section');
+  infoSec.classList.remove('hidden');
+  infoSec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  // Seleciona melhor qualidade por padrão para já deixar pronto para baixar
+  selectRes({ height: null, audio_only: false, label: 'Melhor qualidade' });
+}
+
+function selectRes(res) {
+  selectedRes = res;
+  // Highlight
+  document.querySelectorAll('.res-btn').forEach(b => b.classList.remove('selected'));
+  const key = res.audio_only ? 'audio' : (res.height === null ? 'best' : res.label);
+  const target = document.querySelector(`.res-btn[data-key="${key}"]`);
+  if (target) target.classList.add('selected');
+
+  document.getElementById('dl-btn').disabled = false;
+  document.getElementById('dl-hint').textContent = `Selecionado: ${res.label}`;
+}
+
+// ═══════════════════════════════════════════════════════
+//  Download
+// ═══════════════════════════════════════════════════════
+async function startDownload() {
+  if (!currentInfo || !selectedRes) return;
+  const btn = document.getElementById('dl-btn');
+  btn.disabled = true;
+
+  try {
+    const res = await fetch('/api/download', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        url: currentInfo.url,
+        height: selectedRes.height,
+        audio_only: selectedRes.audio_only
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Erro ao iniciar download.');
+
+    jobs[data.job_id] = { id: data.job_id, status: 'pending', progress: 0,
+      _label: `${currentInfo.title} — ${selectedRes.label}` };
+    showJobs();
+    renderJobs();
+    startPolling();
+    toast('⬇ Download iniciado!', 'success');
+  } catch(e) {
+    toast('❌ ' + e.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+//  Polling
+// ═══════════════════════════════════════════════════════
+function startPolling() {
+  if (pollTimer) return;
+  pollTimer = setInterval(pollJobs, 1200);
+}
+
+async function pollJobs() {
+  const activeIds = Object.values(jobs)
+    .filter(j => !['done', 'error', 'deleted'].includes(j.status))
+    .map(j => j.id);
+
+  if (activeIds.length === 0) {
+    clearInterval(pollTimer); pollTimer = null; return;
+  }
+
+  for (const id of activeIds) {
+    try {
+      const res = await fetch(`/api/jobs/${id}`);
+      if (!res.ok) continue;
+      const data = await res.json();
+      const prev = jobs[id];
+      jobs[id] = { ...data, _label: prev?._label || data.filename || data.id };
+      if (data.status === 'done' && prev?.status !== 'done') {
+        toast(`✅ Pronto: ${jobs[id]._label}`, 'success');
+      }
+    } catch {}
+  }
+  renderJobs();
+}
+
+// ═══════════════════════════════════════════════════════
+//  Render jobs
+// ═══════════════════════════════════════════════════════
+function showJobs() {
+  const sec = document.getElementById('jobs-section');
+  sec.classList.remove('hidden');
+  sec.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+const STATUS_LABEL = {
+  pending: 'Aguardando',
+  starting: 'Iniciando',
+  downloading: 'Baixando',
+  processing: 'Processando',
+  done: 'Concluído',
+  error: 'Erro',
+  deleted: 'Removido',
+};
+
+function renderJobs() {
+  const list = document.getElementById('jobs-list');
+  const sorted = Object.values(jobs).reverse();
+
+  list.innerHTML = sorted.map(j => {
+    const pct = j.progress || 0;
+    const statusLabel = STATUS_LABEL[j.status] || j.status;
+    const metaParts = [];
+    if (j.speed) metaParts.push('⚡ ' + fmt_speed(j.speed));
+    if (j.eta)   metaParts.push('⏳ ' + fmt_eta(j.eta));
+    if (j.total_bytes) metaParts.push(fmt_bytes(j.downloaded_bytes) + ' / ' + fmt_bytes(j.total_bytes));
+    if (j.error)  metaParts.push('⚠ ' + j.error);
+
+    const actions = [];
+    if (j.status === 'done') {
+      actions.push(`<button class="btn-success" onclick="downloadFile('${j.id}')">⬇ Salvar arquivo</button>`);
+      actions.push(`<button class="btn-secondary" onclick="deleteFile('${j.id}')">🗑 Remover</button>`);
+    }
+
+    return `
+      <div class="job-item" id="job-${j.id}">
+        <div class="job-header">
+          <span class="job-title" title="${escHtml(j._label || j.filename || j.id)}">
+            ${escHtml(j._label || j.filename || j.id)}
+          </span>
+          <span class="job-status status-${j.status}">${statusLabel}</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill" style="width:${pct}%"></div>
+        </div>
+        ${metaParts.length ? `<div class="job-meta">${metaParts.join(' · ')}</div>` : ''}
+        ${actions.length ? `<div class="job-actions">${actions.join('')}</div>` : ''}
+      </div>`;
+  }).join('');
+}
+
+function escHtml(str) {
+  return String(str ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+async function downloadFile(jobId) {
+  window.open(`/api/file/${jobId}`, '_blank');
+}
+
+async function deleteFile(jobId) {
+  await fetch(`/api/file/${jobId}`, { method: 'DELETE' });
+  jobs[jobId].status = 'deleted';
+  renderJobs();
+}
+
+function clearDone() {
+  Object.keys(jobs).forEach(id => {
+    if (['done', 'error', 'deleted'].includes(jobs[id].status)) {
+      delete jobs[id];
+    }
+  });
+  renderJobs();
+  if (Object.keys(jobs).length === 0) {
+    document.getElementById('jobs-section').classList.add('hidden');
+  }
+}
+
+// ── Enter key on input
+document.getElementById('url-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') fetchInfo();
+});
+</script>
+</body>
+</html>
